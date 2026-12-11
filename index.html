@@ -1,217 +1,35 @@
-
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JACASPAM Voice Recorder</title>
-
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>JACASPAM Voice Recorder V2</title>
 <style>
-*{box-sizing:border-box}
-body{
-  font-family:Arial,sans-serif;
-  background:#edf1f4;
-  margin:0;
-  padding:20px;
-}
-.app{
-  max-width:450px;
-  margin:30px auto;
-  background:white;
-  border-radius:18px;
-  overflow:hidden;
-  box-shadow:0 5px 25px #0001;
-  text-align:center;
-}
-header{
-  background:#075e54;
-  color:white;
-  padding:25px 15px;
-}
-h2{margin:0}
-.content{padding:30px 20px}
-.mic{font-size:65px}
-#timer{
-  font-size:42px;
-  font-weight:bold;
-  margin:20px;
-}
-button{
-  width:100%;
-  padding:15px;
-  border:0;
-  border-radius:10px;
-  font-size:16px;
-  margin:6px 0;
-  cursor:pointer;
-  color:white;
-  background:#008069;
-}
-#stop{background:#dc2626}
-#reset{background:#667781}
-audio{width:100%;margin:15px 0}
-[hidden]{display:none!important}
-button:disabled{opacity:.5}
-footer{
-  padding:15px;
-  color:#667781;
-  font-size:12px;
-}
-</style>
-</head>
-
-<body>
-
-<div class="app">
-<header>
-  <h2>JACASPAM Connect</h2>
-  <p>Voice Recording System</p>
-</header>
-
-<div class="content">
-  <div class="mic">🎙️</div>
-  <div id="timer">00:00</div>
-  <p id="status">Ready to record</p>
-
-  <audio id="player" controls hidden></audio>
-
-  <button id="start">🎙 Start Recording</button>
-  <button id="stop" hidden>■ Stop Recording</button>
-  <button id="reset" hidden>Delete Recording</button>
-</div>
-
-<footer>JACASPAM Voice V1.0</footer>
-</div>
-
+*{box-sizing:border-box}body{font:16px Arial,sans-serif;margin:0;padding:20px;background:#edf1f4;color:#183247}.app{max-width:450px;margin:30px auto;background:white;border-radius:18px;overflow:hidden;box-shadow:0 5px 25px #0001;text-align:center}header{background:#075e54;color:white;padding:24px 15px}h2{margin:0}header p{margin:12px 0 0}.content{padding:25px 20px}.mic{font-size:56px}#timer{font-size:42px;font-weight:bold;font-variant-numeric:tabular-nums;margin:20px}button{width:100%;padding:15px;border:0;border-radius:10px;font-size:16px;margin:6px 0;cursor:pointer;color:white;background:#008069}#stop{background:#dc2626}#reset,#save,#back{background:#667781}audio{width:100%;margin:12px 0}[hidden]{display:none!important}button:disabled{opacity:.5}footer{padding:15px;color:#667781;font-size:12px}#status{line-height:1.5;overflow-wrap:anywhere}.note{font-size:13px;color:#667781;line-height:1.5}
+</style></head><body><main class="app"><header><h2>JACASPAM Connect</h2><p>Voice Recording System</p></header><section class="content"><div class="mic" aria-hidden="true">🎙️</div><div id="timer">00:00</div><p id="status" role="status" aria-live="polite">Ready to record</p><audio id="player" controls hidden></audio><button id="start">Start Recording</button><button id="stop" hidden>Stop Recording</button><button id="use" hidden>Use in chat</button><button id="save" hidden>Save recording (fallback)</button><button id="reset" hidden>Delete Recording</button><button id="back" hidden>Close recorder / return to chat</button><p class="note" id="note">Audio stays on your device until you choose to return it to your chat or save it.</p></section><footer>JACASPAM Voice V2.0 · 120-second limit</footer></main>
 <script>
-const $ = id => document.getElementById(id);
-
-let recorder;
-let stream;
-let chunks = [];
-let interval;
-let started;
-let audioURL;
-
-function releaseMicrophone(){
-  if(stream){
-    stream.getTracks().forEach(t => t.stop());
-    stream = null;
-  }
-}
-
-function reset(){
-  clearInterval(interval);
-  releaseMicrophone();
-
-  $("player").pause();
-  $("player").removeAttribute("src");
-  $("player").load();
-
-  if(audioURL) URL.revokeObjectURL(audioURL);
-  audioURL = null;
-  chunks = [];
-
-  $("player").hidden = true;
-  $("reset").hidden = true;
-  $("stop").hidden = true;
-  $("start").hidden = false;
-  $("start").disabled = false;
-  $("timer").textContent = "00:00";
-  $("status").textContent = "Ready to record";
-}
-
-$("start").onclick = async function(){
-
-  this.disabled = true;
-
-  try{
-    if(!navigator.mediaDevices?.getUserMedia ||
-       !window.MediaRecorder){
-      throw new Error(
-        "Open this website directly in Chrome over HTTPS."
-      );
-    }
-
-    $("status").textContent = "Allow microphone access";
-
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio:true
-    });
-
-    chunks = [];
-    recorder = new MediaRecorder(stream);
-
-    recorder.ondataavailable = e => {
-      if(e.data.size) chunks.push(e.data);
-    };
-
-    recorder.onstop = function(){
-      clearInterval(interval);
-      releaseMicrophone();
-
-      const blob = new Blob(chunks,{
-        type:recorder.mimeType || chunks[0]?.type
-      });
-
-      if(!blob.size){
-        reset();
-        $("status").textContent = "No audio recorded.";
-        return;
-      }
-
-      audioURL = URL.createObjectURL(blob);
-      $("player").src = audioURL;
-      $("player").hidden = false;
-      $("reset").hidden = false;
-      $("stop").hidden = true;
-      $("status").textContent = "Recording ready. Press play.";
-    };
-
-    recorder.start();
-
-    started = Date.now();
-    $("start").hidden = true;
-    $("stop").hidden = false;
-    $("status").textContent = "🔴 Recording...";
-
-    interval = setInterval(()=>{
-      const seconds = Math.floor(
-        (Date.now() - started) / 1000
-      );
-
-      $("timer").textContent =
-        String(Math.floor(seconds/60)).padStart(2,"0")
-        + ":" +
-        String(seconds%60).padStart(2,"0");
-
-      if(seconds >= 120 &&
-         recorder.state === "recording"){
-        recorder.stop();
-      }
-    },200);
-
-  }catch(error){
-    reset();
-    $("status").textContent =
-      "Microphone error: " + error.message;
-  }
-};
-
-$("stop").onclick = function(){
-  if(recorder && recorder.state === "recording"){
-    recorder.stop();
-    this.hidden = true;
-  }
-};
-
-$("reset").onclick = reset;
-
-window.addEventListener("pagehide",()=>{
-  clearInterval(interval);
-  releaseMicrophone();
-});
-</script>
-
-</body>
-</html>
+'use strict';
+const $=id=>document.getElementById(id), status=s=>$('status').textContent=s;
+const params=new URLSearchParams(location.hash.slice(1));
+const nonce=params.get('nonce')||'';let parentOrigin='';
+try{const p=new URL(params.get('parent')||'');if(p.protocol==='https:'&&p.origin===params.get('parent')&&(p.hostname==='script.google.com'||p.hostname.endsWith('.googleusercontent.com')))parentOrigin=p.origin;}catch(_){}
+const openerRef=window.opener;
+const linked=Boolean(openerRef&&parentOrigin&&/^[a-f0-9]{32}$/.test(nonce));
+// Clear the connection identifier from the address bar; it is never a login credential.
+if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+let ready=false, pending=false, received=false, abandoned=false, recorder=null, stream=null, chunks=[], tick=null, started=0, audioURL='', blob=null, request=0, ackTimer=null, helloTimer=null;
+const MAX=10*1024*1024;
+const extOf=m=>({'audio/webm':'weba','audio/ogg':'ogg','audio/mp4':'m4a','audio/wav':'wav','audio/mpeg':'mp3'})[String(m).split(';')[0].toLowerCase()];
+function send(type,extra={}){if(!linked)return;openerRef.postMessage({type,nonce,...extra},parentOrigin);}
+function controls(){ $('use').hidden=!(blob&&linked&&!received);$('use').disabled=!ready||pending;$('save').hidden=!blob||received;$('reset').hidden=!blob||pending||received;$('back').hidden=!linked; }
+function hello(){if(!ready&&!received)try{send('jc-voice-ready');}catch(_){}}
+if(linked){hello();helloTimer=setInterval(hello,1000);$('note').textContent='Record, listen, then tap Use in chat. Confirm Send in your conversation. No recording is uploaded to GitHub.';}
+else $('note').textContent='Standalone test mode. Open from the JACASPAM chat microphone to return a recording automatically, or save it to your device.';
+window.addEventListener('message',e=>{const d=e.data;if(!linked||e.source!==openerRef||e.origin!==parentOrigin||!d||d.nonce!==nonce)return;if(d.type==='jc-voice-ready-ack'){ready=true;clearInterval(helloTimer);controls();}if(d.type==='jc-voice-received'&&pending){clearTimeout(ackTimer);pending=false;received=true;release();clearAudio();status('Recording returned to chat. Switch to your chat and tap Send voice message.');$('start').hidden=true;$('stop').hidden=true;controls();try{window.close();}catch(_){}}if(d.type==='jc-voice-rejected'&&pending){clearTimeout(ackTimer);pending=false;status('Chat rejected the recording. Save it or record again.');controls();}});
+function release(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
+function clearAudio(){$('player').pause();$('player').removeAttribute('src');$('player').load();$('player').hidden=true;if(audioURL)URL.revokeObjectURL(audioURL);audioURL='';blob=null;chunks=[];}
+function reset(){request++;clearInterval(tick);release();clearAudio();recorder=null;pending=false;received=false;$('start').hidden=false;$('start').disabled=false;$('stop').hidden=true;$('stop').disabled=false;$('timer').textContent='00:00';status('Ready to record');controls();}
+function stop(){if(recorder?.state==='recording'){$('stop').disabled=true;recorder.stop();}}
+$('start').onclick=async()=>{const n=++request;$('start').disabled=true;try{if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('Open the recorder directly in Chrome over HTTPS.');status('Allow microphone access');const acquired=await navigator.mediaDevices.getUserMedia({audio:true});if(abandoned||n!==request){acquired.getTracks().forEach(t=>t.stop());return;}stream=acquired;chunks=[];const formats=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'];const format=formats.find(f=>MediaRecorder.isTypeSupported(f));const r=format?new MediaRecorder(stream,{mimeType:format}):new MediaRecorder(stream);recorder=r;let total=0;r.ondataavailable=e=>{if(n!==request||abandoned||!e.data.size)return;chunks.push(e.data);total+=e.data.size;if(total>MAX)stop();};r.onerror=()=>{if(n!==request)return;reset();status('Recording failed. Try again.');};r.onstop=()=>{if(n!==request||abandoned)return;clearInterval(tick);release();const mime=(r.mimeType||chunks[0]?.type||'').split(';')[0].toLowerCase();blob=new Blob(chunks,{type:mime});chunks=[];if(!blob.size||blob.size>MAX||!extOf(mime)){reset();status('Recording empty, too large or unsupported. Try again.');return;}audioURL=URL.createObjectURL(blob);$('player').src=audioURL;$('player').hidden=false;$('stop').hidden=true;status(linked?(ready?'Recording ready. Listen and tap Use in chat.':'Recording ready. Chat connection not confirmed; save as fallback.'):'Recording ready. Press play.');controls();};r.start(1000);started=Date.now();$('start').hidden=true;$('stop').hidden=false;status('Recording…');tick=setInterval(()=>{const seconds=Math.floor((Date.now()-started)/1000);$('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');if(seconds>=120)stop();},200);}catch(e){if(n===request){reset();status('Microphone error: '+e.message);}}};
+$('stop').onclick=stop;$('reset').onclick=reset;
+$('use').onclick=()=>{if(!ready||!blob||pending||received)return;pending=true;controls();status('Returning recording to your chat…');try{send('jc-voice-recording',{mime:blob.type,blob});ackTimer=setTimeout(()=>{pending=false;status('Chat did not confirm receipt. Return to the chat to check, or save your recording.');controls();},8000);}catch(e){pending=false;status('Could not return recording. Save it as a fallback.');controls();}};
+$('save').onclick=()=>{if(!blob)return;const a=document.createElement('a');a.href=audioURL;a.download='Voice-'+Date.now()+'.'+extOf(blob.type);document.body.appendChild(a);a.click();a.remove();};
+$('back').onclick=()=>{window.close();};
+window.addEventListener('pagehide',()=>{abandoned=true;request++;clearInterval(tick);clearInterval(helloTimer);clearTimeout(ackTimer);release();if(audioURL)URL.revokeObjectURL(audioURL);});controls();
+</script></body></html>
