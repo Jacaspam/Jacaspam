@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JACASPAM Voice Recorder</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  font-family:Arial,sans-serif;
+  background:#edf1f4;
+  margin:0;
+  padding:20px;
+}
+.app{
+  max-width:450px;
+  margin:30px auto;
+  background:white;
+  border-radius:18px;
+  overflow:hidden;
+  box-shadow:0 5px 25px #0001;
+  text-align:center;
+}
+header{
+  background:#075e54;
+  color:white;
+  padding:25px 15px;
+}
+h2{margin:0}
+.content{padding:30px 20px}
+.mic{font-size:65px}
+#timer{
+  font-size:42px;
+  font-weight:bold;
+  margin:20px;
+}
+button{
+  width:100%;
+  padding:15px;
+  border:0;
+  border-radius:10px;
+  font-size:16px;
+  margin:6px 0;
+  cursor:pointer;
+  color:white;
+  background:#008069;
+}
+#stop{background:#dc2626}
+#reset{background:#667781}
+audio{width:100%;margin:15px 0}
+[hidden]{display:none!important}
+button:disabled{opacity:.5}
+footer{
+  padding:15px;
+  color:#667781;
+  font-size:12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+<header>
+  <h2>JACASPAM Connect</h2>
+  <p>Voice Recording System</p>
+</header>
+
+<div class="content">
+  <div class="mic">🎙️</div>
+  <div id="timer">00:00</div>
+  <p id="status">Ready to record</p>
+
+  <audio id="player" controls hidden></audio>
+
+  <button id="start">🎙 Start Recording</button>
+  <button id="stop" hidden>■ Stop Recording</button>
+  <button id="reset" hidden>Delete Recording</button>
+</div>
+
+<footer>JACASPAM Voice V1.0</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let recorder;
+let stream;
+let chunks = [];
+let interval;
+let started;
+let audioURL;
+
+function releaseMicrophone(){
+  if(stream){
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+}
+
+function reset(){
+  clearInterval(interval);
+  releaseMicrophone();
+
+  $("player").pause();
+  $("player").removeAttribute("src");
+  $("player").load();
+
+  if(audioURL) URL.revokeObjectURL(audioURL);
+  audioURL = null;
+  chunks = [];
+
+  $("player").hidden = true;
+  $("reset").hidden = true;
+  $("stop").hidden = true;
+  $("start").hidden = false;
+  $("start").disabled = false;
+  $("timer").textContent = "00:00";
+  $("status").textContent = "Ready to record";
+}
+
+$("start").onclick = async function(){
+
+  this.disabled = true;
+
+  try{
+    if(!navigator.mediaDevices?.getUserMedia ||
+       !window.MediaRecorder){
+      throw new Error(
+        "Open this website directly in Chrome over HTTPS."
+      );
+    }
+
+    $("status").textContent = "Allow microphone access";
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio:true
+    });
+
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+
+    recorder.ondataavailable = e => {
+      if(e.data.size) chunks.push(e.data);
+    };
+
+    recorder.onstop = function(){
+      clearInterval(interval);
+      releaseMicrophone();
+
+      const blob = new Blob(chunks,{
+        type:recorder.mimeType || chunks[0]?.type
+      });
+
+      if(!blob.size){
+        reset();
+        $("status").textContent = "No audio recorded.";
+        return;
+      }
+
+      audioURL = URL.createObjectURL(blob);
+      $("player").src = audioURL;
+      $("player").hidden = false;
+      $("reset").hidden = false;
+      $("stop").hidden = true;
+      $("status").textContent = "Recording ready. Press play.";
+    };
+
+    recorder.start();
+
+    started = Date.now();
+    $("start").hidden = true;
+    $("stop").hidden = false;
+    $("status").textContent = "🔴 Recording...";
+
+    interval = setInterval(()=>{
+      const seconds = Math.floor(
+        (Date.now() - started) / 1000
+      );
+
+      $("timer").textContent =
+        String(Math.floor(seconds/60)).padStart(2,"0")
+        + ":" +
+        String(seconds%60).padStart(2,"0");
+
+      if(seconds >= 120 &&
+         recorder.state === "recording"){
+        recorder.stop();
+      }
+    },200);
+
+  }catch(error){
+    reset();
+    $("status").textContent =
+      "Microphone error: " + error.message;
+  }
+};
+
+$("stop").onclick = function(){
+  if(recorder && recorder.state === "recording"){
+    recorder.stop();
+    this.hidden = true;
+  }
+};
+
+$("reset").onclick = reset;
+
+window.addEventListener("pagehide",()=>{
+  clearInterval(interval);
+  releaseMicrophone();
+});
+</script>
+
+</body>
+</html>
